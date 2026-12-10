@@ -1,0 +1,3 @@
+﻿model,norm,task,split,n,acc_mean,acc_std,macroF1_mean,macroF1_std
+C_Transformer_spectrum,raw,5class,random,4981,0.8665997993981945,0.0,0.8651444493947216,0.0
+C_Transformer_spectrum,raw,5class,motor,4981,0.1937229437229437,0.0,0.16337400087724355,0.0
