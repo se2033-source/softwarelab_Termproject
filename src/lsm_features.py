@@ -16,7 +16,8 @@ import sys
 import numpy as np
 
 FS_SAMPLE = 2000.0           # 샘플링 주파수 [Hz]
-FS_SEARCH = (50.0, 70.0)     # 전원 기본파 탐색 범위 [Hz]
+FS_SEARCH = (10.0, 80.0)     # 기본파 탐색 범위 [Hz] — 인버터(VVVF) 모터는 60Hz가 아닐 수 있어 넓게
+LINE_FREQ = 60.0             # 명판 rpm 의 기준 전원 주파수 [Hz]
 FS_STEP = 0.05               # 기본파 탐색 간격 [Hz]
 MIN_GAP = 1.0                # 이보다 가까운 주파수는 하나로 합침 [Hz] (1초 창의 분해능)
 RIDGE = 1e-6                 # 정규방정식 안정화용 아주 작은 정칙화
@@ -34,11 +35,22 @@ def component_freqs(fs, fr):
 def estimate_supply_freq(x, t):
     """기본파 주파수 탐색: 후보 주파수마다 사인 1개 LSM 적합 → 설명 에너지가 최대인 주파수.
     1초 창에서는 cos·sin 기저가 거의 직교라 투영값 제곱합이 LSM 설명 에너지와 같다."""
-    grid = np.arange(FS_SEARCH[0], FS_SEARCH[1], FS_STEP)
-    w = 2 * np.pi * np.outer(grid, t)                    # [G, N]
+    grid, C, S = _search_basis(len(t))
     xc = x - x.mean(axis=1, keepdims=True)               # [3, N]
-    energy = (xc @ np.cos(w).T) ** 2 + (xc @ np.sin(w).T) ** 2   # [3, G]
+    energy = (xc @ C) ** 2 + (xc @ S) ** 2               # [3, G]
     return grid[energy.sum(axis=0).argmax()]
+
+
+_CACHE = {}
+
+
+def _search_basis(n):
+    """탐색용 cos·sin 행렬은 모든 샘플에 공통이라 한 번만 만들어 재사용."""
+    if n not in _CACHE:
+        grid = np.arange(FS_SEARCH[0], FS_SEARCH[1], FS_STEP)
+        w = 2 * np.pi * np.outer(np.arange(n) / FS_SAMPLE, grid)     # [N, G]
+        _CACHE[n] = (grid, np.cos(w), np.sin(w))
+    return _CACHE[n]
 
 
 def build_basis(freqs, t):
@@ -62,7 +74,8 @@ def analyze(x, rpm):
     n = x.shape[1]
     t = np.arange(n) / FS_SAMPLE
     fs = estimate_supply_freq(x, t)
-    fr = rpm / 60.0
+    # 명판 rpm 은 60Hz 기준 → 인버터로 주파수가 바뀌면 회전 속도도 비례해서 바뀜
+    fr = rpm / 60.0 * fs / LINE_FREQ
 
     # 성분 주파수 정리: 유효 범위 밖이거나 앞선 성분과 MIN_GAP 이내면 기저에서 제외
     freqs = component_freqs(fs, fr)
@@ -128,9 +141,9 @@ def selftest(trials=200, seed=0):
     errors = {name: [] for name in COMPONENT_NAMES[:8]}
     fs_err = []
     for _ in range(trials):
-        fs = rng.uniform(57, 61)
-        rpm = rng.uniform(1700, 1780)
-        fr = rpm / 60
+        fs = rng.uniform(25, 61) if rng.random() < 0.3 else rng.uniform(59, 61)   # 30%는 인버터 모터
+        rpm = rng.uniform(1700, 1780)                     # 명판(60Hz 기준) rpm
+        fr = rpm / 60 * fs / LINE_FREQ
         true = {"fs": rng.uniform(10, 20), "3fs": rng.uniform(0.2, 1), "5fs": rng.uniform(0.2, 1),
                 "7fs": rng.uniform(0.1, 0.5), "1x": rng.uniform(0.05, 0.3),
                 "2x": rng.uniform(0.05, 0.3), "3x": rng.uniform(0.05, 0.3), "4x": rng.uniform(0.05, 0.3)}
