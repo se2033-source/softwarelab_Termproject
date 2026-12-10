@@ -1,0 +1,16 @@
+# AI-Hub 원본 데이터와 제공 코드·모델 — 이용약관 5항(제3자 제공 금지)
+125.*/
+buckets/
+*.zip
+*.zip.part*
+*.tar
+*.pkl
+src/Current_Feature_Extractor.py
+
+# AI-Hub 데이터에서 만든 파생 데이터
+*.npz
+dataset_5k_files.csv
+
+# 기타
+__pycache__/
+etc/
