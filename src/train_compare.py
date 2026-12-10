@@ -1,8 +1,14 @@
 # train_compare.py — 진단기 A(LSM 특징 + MLP) vs 진단기 B(AI-Hub 베이스라인 특징 + XGBoost)
 #
-# 두 가지 분할로 5-fold 교차검증:
-#   random : 파일 단위 무작위 분할 (같은 모터가 train/test 에 섞임 → 낙관적)
-#   motor  : 모터 단위 분할 (처음 보는 모터로 평가 → 실제 상황)
+# 실험 설정 (모두 5-fold 교차검증):
+#   split  random : 파일 단위 무작위 분할 (같은 모터가 train/test 에 섞임 → 낙관적)
+#          motor  : 모터 단위 분할 (처음 보는 모터로 평가 → 실제 상황)
+#   norm   raw    : 특징 그대로
+#          motor  : 모터별 정상 기준 정규화 — 모터마다 정상 샘플의 절반을 '설치 시 기록한 기준'으로
+#                   떼어 평균·표준편차를 구하고, 그 모터의 나머지 샘플을 (x-평균)/표준편차 로 변환.
+#                   기준 샘플은 학습·평가에서 제외.
+#   task   5class : 5종 분류,  binary : 정상/고장
+#   + 비지도 이상탐지: 학습 없이, 모터별 기준 대비 이상 점수 = max|z| 로 정상/고장 구분 (AUROC)
 #
 # 준비물 (같은 폴더):
 #   dataset_5k.npz, features_lsm.npz
@@ -21,7 +27,7 @@ from sklearn.model_selection import StratifiedKFold, StratifiedGroupKFold
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.neural_network import MLPClassifier
-from sklearn.metrics import accuracy_score, f1_score, confusion_matrix
+from sklearn.metrics import accuracy_score, f1_score, confusion_matrix, roc_auc_score
 from xgboost import XGBClassifier
 
 SEED = 42
@@ -59,6 +65,28 @@ def load_baseline(cache="features_base.npz"):
     return F
 
 
+# ---------------------------------------------------------------- 모터별 정상 기준 정규화
+REF_FRAC = 0.5      # 모터별 정상 샘플 중 기준으로 쓸 비율
+
+
+def normalize_per_motor(F, y, motor, seed=SEED):
+    """반환: 정규화된 특징, 평가에 쓸 샘플 마스크(기준 샘플·기준 없는 모터 제외)."""
+    rng = np.random.default_rng(seed)
+    Fn = np.zeros_like(F, dtype=np.float64)
+    use = np.zeros(len(y), dtype=bool)
+    for m in np.unique(motor):
+        idx = np.flatnonzero(motor == m)
+        normal = idx[y[idx] == 0]
+        if len(normal) < 10:
+            continue                                     # 기준을 만들 정상 데이터가 부족한 모터
+        ref = rng.choice(normal, int(len(normal) * REF_FRAC), replace=False)
+        mu, sd = F[ref].mean(axis=0), F[ref].std(axis=0) + 1e-6
+        rest = np.setdiff1d(idx, ref)
+        Fn[rest] = (F[rest] - mu) / sd
+        use[rest] = True
+    return Fn.astype(np.float32), use
+
+
 # ---------------------------------------------------------------- 모델
 def model_a():
     """진단기 A: LSM 특징 → 표준화 → MLP (7강)."""
@@ -90,16 +118,17 @@ def cross_validate(make_model, F, y, groups, split):
     return np.array(accs), np.array(f1s), oof
 
 
-def plot_confusion(y, pred, title, path):
-    cm = confusion_matrix(y, pred, labels=range(5), normalize="true") * 100
+def plot_confusion(y, pred, title, path, names=LABELS_EN):
+    k = len(names)
+    cm = confusion_matrix(y, pred, labels=range(k), normalize="true") * 100
     fig, ax = plt.subplots(figsize=(5.2, 4.4))
     im = ax.imshow(cm, cmap="Blues", vmin=0, vmax=100)
-    for i in range(5):
-        for j in range(5):
+    for i in range(k):
+        for j in range(k):
             ax.text(j, i, f"{cm[i, j]:.0f}", ha="center", va="center",
                     color="white" if cm[i, j] > 60 else "black", fontsize=9)
-    ax.set_xticks(range(5), LABELS_EN, rotation=30)
-    ax.set_yticks(range(5), LABELS_EN)
+    ax.set_xticks(range(k), names, rotation=30)
+    ax.set_yticks(range(k), names)
     ax.set_xlabel("Predicted")
     ax.set_ylabel("True")
     ax.set_title(title, fontsize=10)
@@ -109,30 +138,59 @@ def plot_confusion(y, pred, title, path):
     plt.close(fig)
 
 
+EXPERIMENTS = [            # (정규화, 과제, 분할)
+    ("raw", "5class", "random"),
+    ("raw", "5class", "motor"),
+    ("raw", "binary", "motor"),
+    ("motor", "5class", "motor"),
+    ("motor", "binary", "motor"),
+]
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     lsm = np.load("features_lsm.npz")
-    y, groups = lsm["y"], lsm["motor"]
+    y_all, groups_all = lsm["y"], lsm["motor"]
     feature_sets = {
         "A_LSM+MLP": (model_a, lsm["F"]),
         "B_Baseline+XGBoost": (model_b, load_baseline()),
     }
 
     rows = []
-    for name, (make_model, F) in feature_sets.items():
-        for split in ["random", "motor"]:
+    for name, (make_model, F_raw) in feature_sets.items():
+        F_norm, use_norm = normalize_per_motor(F_raw, y_all, groups_all)
+        for norm, task, split in EXPERIMENTS:
+            if norm == "raw":
+                F, mask = F_raw, np.ones(len(y_all), dtype=bool)
+            else:
+                F, mask = F_norm, use_norm
+            F, y, groups = F[mask], y_all[mask], groups_all[mask]
+            if task == "binary":
+                y = (y > 0).astype(int)
             accs, f1s, oof = cross_validate(make_model, F, y, groups, split)
-            rows.append({"model": name, "split": split,
+            tag = f"{norm}-norm | {task:6s} | {split:6s}"
+            rows.append({"model": name, "norm": norm, "task": task, "split": split, "n": len(y),
                          "acc_mean": accs.mean(), "acc_std": accs.std(),
                          "macroF1_mean": f1s.mean(), "macroF1_std": f1s.std()})
-            print(f"{name:20s} | {split:6s} | acc {accs.mean():.3f}±{accs.std():.3f}"
+            print(f"{name:20s} | {tag} | acc {accs.mean():.3f}±{accs.std():.3f}"
                   f" | macro-F1 {f1s.mean():.3f}±{f1s.std():.3f}")
             if split == "motor":
-                plot_confusion(y, oof, f"{name} (motor split, 5-fold)",
-                               f"{OUT}/confusion_{name}_motor.png")
+                names = LABELS_EN if task == "5class" else ["Normal", "Fault"]
+                plot_confusion(y, oof, f"{name} ({norm}-norm, {task}, motor split)",
+                               f"{OUT}/confusion_{name}_{norm}_{task}_motor.png", names)
+
+        # 비지도 이상탐지: 모델 학습 없이 '기준 대비 가장 크게 벗어난 특징'의 크기로 판정
+        aucs = []
+        for seed in range(3):
+            Fz, use = normalize_per_motor(F_raw, y_all, groups_all, seed=seed)
+            score = np.abs(Fz[use]).max(axis=1)
+            aucs.append(roc_auc_score((y_all[use] > 0).astype(int), score))
+        rows.append({"model": name, "norm": "motor", "task": "anomaly(max|z|)", "split": "all-unseen",
+                     "n": int(use.sum()), "AUROC_mean": np.mean(aucs), "AUROC_std": np.std(aucs)})
+        print(f"{name:20s} | 비지도 이상탐지 max|z| | AUROC {np.mean(aucs):.3f}±{np.std(aucs):.3f}")
 
     pd.DataFrame(rows).to_csv(f"{OUT}/compare_scores.csv", index=False, encoding="utf-8-sig")
-    print(f"\n저장: {OUT}/compare_scores.csv, {OUT}/confusion_*_motor.png")
+    print(f"\n저장: {OUT}/compare_scores.csv, {OUT}/confusion_*.png")
 
 
 if __name__ == "__main__":
