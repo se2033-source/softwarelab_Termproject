@@ -8,8 +8,13 @@
 #   → [CLS] 출력으로 5종 분류
 #
 # 평가: train_compare.py 와 같은 5-fold (random / motor 분할), 같은 시드
-# 사용법:  python train_transformer.py            (dataset_5k.npz 필요)
-#         python train_transformer.py --quick    (fold 1개만, 동작 확인용)
+# 입력 방식 (--input):
+#   wave     : 시간 파형 [3, 2000] 을 25ms 구간 40개로 자른 토큰
+#   spectrum : FFT 크기 스펙트럼 [3, 1000] (0~1000Hz, 1Hz 간격) 을 25Hz 대역 40개로 자른 토큰
+#              → 위상(파형 시작 시점)과 무관, attention = '어느 주파수 대역을 봤나'
+#
+# 사용법:  python train_transformer.py --input spectrum            (dataset_5k.npz 필요)
+#         python train_transformer.py --input spectrum --quick    (fold 1개만, 동작 확인용)
 # 출력:    results/transformer_scores.csv, results/confusion_C_Transformer_motor.png,
 #          results/transformer_curve_<split>.png
 
@@ -27,7 +32,9 @@ from train_compare import plot_confusion, LABELS_EN   # 같은 그림 형식 사
 
 SEED = 42
 N_FOLDS = 5
-PATCH = 50              # 구간 길이 (50 샘플 = 25ms, 60Hz 기본파 1.5주기)
+INPUT = "spectrum" if "spectrum" in sys.argv else "wave"
+PATCH = 25 if INPUT == "spectrum" else 50    # 토큰 하나 길이: 25Hz 대역 / 50샘플(25ms)
+SEQ_LEN = 1000 if INPUT == "spectrum" else 2000
 D_MODEL = 64
 N_HEADS = 4
 N_LAYERS = 2
@@ -38,7 +45,7 @@ OUT = "results"
 
 
 class PatchTransformer(nn.Module):
-    def __init__(self, seq_len=2000, n_ch=3, n_classes=5):
+    def __init__(self, seq_len=SEQ_LEN, n_ch=3, n_classes=5):
         super().__init__()
         self.n_patch = seq_len // PATCH
         self.embed = nn.Linear(n_ch * PATCH, D_MODEL)                    # 구간 → 토큰 벡터
@@ -63,10 +70,16 @@ class PatchTransformer(nn.Module):
 
 
 def preprocess(X):
-    """평균 제거 + 샘플별 3상 RMS 로 나눔 → 전류 크기(모터 용량·부하)와 무관한 파형 모양만 남김."""
+    """평균 제거 + 샘플별 3상 RMS 로 나눔 → 전류 크기(모터 용량·부하)와 무관한 모양만 남김.
+    spectrum 입력이면 FFT 크기를 log 스케일로 (작은 고조파·측파대도 보이도록)."""
     X = X - X.mean(axis=2, keepdims=True)
     rms = np.sqrt((X ** 2).mean(axis=(1, 2), keepdims=True)) + 1e-8
-    return (X / rms).astype(np.float32)
+    X = X / rms
+    if INPUT == "spectrum":
+        mag = np.abs(np.fft.rfft(X, axis=2))[:, :, 1:SEQ_LEN + 1] / (X.shape[2] / 2)   # 1~1000Hz
+        X = np.log10(mag + 1e-4)
+        X = (X - X.mean()) / X.std()
+    return X.astype(np.float32)
 
 
 def train_one(Xtr, ytr, Xte, yte):
@@ -85,8 +98,9 @@ def train_one(Xtr, ytr, Xte, yte):
         for i in range(0, len(perm), BATCH):
             idx = perm[i:i + BATCH]
             xb = Xtr_t[idx]
-            # 데이터 증강: 시작 위치를 임의로 밀어 위상에 덜 민감하게
-            xb = torch.roll(xb, shifts=int(torch.randint(0, PATCH, (1,))), dims=2)
+            if INPUT == "wave":
+                # 데이터 증강: 시작 위치를 임의로 밀어 위상에 덜 민감하게
+                xb = torch.roll(xb, shifts=int(torch.randint(0, PATCH, (1,))), dims=2)
             loss = loss_fn(model(xb), ytr_t[idx])
             opt.zero_grad()
             loss.backward()
@@ -116,7 +130,7 @@ def save_curve(curves, split):
     ax2.plot(ep, c[:, :, 1].mean(0) * 100, color="#d62728", label="test accuracy")
     ax2.set_ylabel("Test accuracy (%)")
     ax2.set_ylim(0, 100)
-    ax1.set_title(f"Transformer learning curve ({split} split, mean of folds)", fontsize=10)
+    ax1.set_title(f"Transformer learning curve ({split}, mean of folds)", fontsize=10)
     fig.legend(loc="lower center", ncol=2, fontsize=8, bbox_to_anchor=(0.5, 0.0))
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(f"{OUT}/transformer_curve_{split}.png", dpi=150)
@@ -129,7 +143,7 @@ def main(quick=False):
     d = np.load("dataset_5k.npz")
     X, y, groups = preprocess(d["X"]), d["y"], d["motor"]
     n_params = sum(p.numel() for p in PatchTransformer().parameters())
-    print(f"데이터 {X.shape}, 모델 파라미터 {n_params:,}개")
+    print(f"입력 {INPUT}: {X.shape}, 모델 파라미터 {n_params:,}개")
 
     rows = []
     for split in ["random", "motor"]:
@@ -150,18 +164,18 @@ def main(quick=False):
             if quick:
                 break
         accs, f1s = np.array(accs), np.array(f1s)
-        print(f"C_Transformer        | raw-norm | 5class | {split:6s} | acc {accs.mean():.3f}±{accs.std():.3f}"
+        print(f"C_Transformer({INPUT:8s}) | raw-norm | 5class | {split:6s} | acc {accs.mean():.3f}±{accs.std():.3f}"
               f" | macro-F1 {f1s.mean():.3f}±{f1s.std():.3f}")
-        rows.append({"model": "C_Transformer", "norm": "raw", "task": "5class", "split": split,
+        rows.append({"model": f"C_Transformer_{INPUT}", "norm": "raw", "task": "5class", "split": split,
                      "n": len(y), "acc_mean": accs.mean(), "acc_std": accs.std(),
                      "macroF1_mean": f1s.mean(), "macroF1_std": f1s.std()})
-        save_curve(curves, split)
+        save_curve(curves, f"{INPUT}_{split}")
         if split == "motor" and not quick:
-            plot_confusion(y, oof, "C_Transformer (raw-norm, 5class, motor split)",
-                           f"{OUT}/confusion_C_Transformer_raw_5class_motor.png")
+            plot_confusion(y, oof, f"C_Transformer-{INPUT} (5class, motor split)",
+                           f"{OUT}/confusion_C_Transformer_{INPUT}_5class_motor.png")
 
-    pd.DataFrame(rows).to_csv(f"{OUT}/transformer_scores.csv", index=False, encoding="utf-8-sig")
-    print(f"\n저장: {OUT}/transformer_scores.csv, {OUT}/transformer_curve_*.png")
+    pd.DataFrame(rows).to_csv(f"{OUT}/transformer_scores_{INPUT}.csv", index=False, encoding="utf-8-sig")
+    print(f"\n저장: {OUT}/transformer_scores_{INPUT}.csv, {OUT}/transformer_curve_{INPUT}_*.png")
 
 
 if __name__ == "__main__":
