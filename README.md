@@ -99,7 +99,8 @@ macro-F1, 모터 40대·4,981개, 5-fold 평균. "처음 보는 모터" = 모터
 ## 6. 참고 출처
 
 1. 한국지능정보사회진흥원, AI 허브 「기계시설물 고장 예지 센서」(2021) 데이터셋 및 테크니컬 리포트, 「인공지능 데이터 구축·활용 가이드라인」 v2.4
-2. AI 허브 제공 베이스라인 코드 (`Current_Feature_Extractor.py`)
-3. EE370 강의자료 1·4·5·7·11강
-4. A. Vaswani et al., "Attention Is All You Need," NeurIPS 2017 — https://arxiv.org/abs/1706.03762
-5. AI허브 기계시설물 고장 예지 센서 전류 데이터의 CNN 백본 비교 연구 — https://koreascience.kr/article/CFKO202321357607890.pdf
+(https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EA%B8%B0%EA%B3%84%EC%8B%9C%EC%84%A4%EB%AC%BC&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=238)
+3. AI 허브 제공 베이스라인 코드 (`Current_Feature_Extractor.py`)
+4. EE370 강의자료 1·4·5·7·11강
+5. A. Vaswani et al., "Attention Is All You Need," NeurIPS 2017 — https://arxiv.org/abs/1706.03762
+6. AI허브 기계시설물 고장 예지 센서 전류 데이터의 CNN 백본 비교 연구 — https://koreascience.kr/article/CFKO202321357607890.pdf
