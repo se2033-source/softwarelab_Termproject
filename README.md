@@ -51,7 +51,7 @@ python src/train_compare.py
 
 원본은 50MB를 넘고 AI 허브 이용약관상 재배포가 금지되어 저장소에 포함하지 않았습니다.
 
-1. AI 허브 「기계시설물 고장 예지 센서」(https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EA%B8%B0%EA%B3%84%EC%8B%9C%EC%84%A4%EB%AC%BC&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=238)에서 **01.데이터 > 2.Validation > current.zip (2.59GB)** 를 받아 저장소 최상위에 풉니다.
+1. AI 허브 「기계시설물 고장 예지 센서」(https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EA%B8%B0%EA%B3%84%EC%8B%9C%EC%84%A4%EB%AC%BC&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=238) 에서 **01.데이터 > 2.Validation > current.zip (2.59GB)** 를 받아 저장소 최상위에 풉니다.
 2. 실행합니다.
 
 ```bash
