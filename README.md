@@ -51,7 +51,7 @@ python src/train_compare.py
 
 원본은 50MB를 넘고 AI 허브 이용약관상 재배포가 금지되어 저장소에 포함하지 않았습니다.
 
-1. AI 허브 「기계시설물 고장 예지 센서」(https://aihub.or.kr/aihubdata/data/view.do?currMenu=115&topMenu=100&aihubDataSe=data&dataSetSn=238)에서 **01.데이터 > 2.Validation > current.zip (2.59GB)** 를 받아 저장소 최상위에 풉니다.
+1. AI 허브 「기계시설물 고장 예지 센서」(https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EA%B8%B0%EA%B3%84%EC%8B%9C%EC%84%A4%EB%AC%BC&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=238) 에서 **01.데이터 > 2.Validation > current.zip (2.59GB)** 를 받아 저장소 최상위에 풉니다.
 2. 실행합니다.
 
 ```bash
@@ -85,7 +85,7 @@ macro-F1, 모터 40대·4,981개, 5-fold 평균. "처음 보는 모터" = 모터
 3. **학습 모터가 약 30대뿐이라 Transformer는 과적합**했다(학습 손실 0.1, 테스트 정확도 20~25% 정체). 데이터가 적을 때는 물리 기반 특징이 유리하다.
 
 - LSM 자체검증: 합성 신호 기본파 진폭 오차 평균 0.09%, 기본파 주파수 오차 0.013Hz
-- 실데이터 시연(11kW L-CAHU-01R): 축정렬 불량은 이상점수 약 21로 감지(임계값 9.7), 정상은 1.5~4.5로 통과, 회전체 불평형은 3.8~4.5로 놓침 → 오경보를 줄이면 약한 고장을 놓치는 트레이드오프
+- 실데이터 시연(11kW L-CAHU-01R): 축정렬 불량은 이상점수 약 21로 감지(임계값 9.7), 정상은 1.5~1.9로 통과, 회전체 불평형은 3.8~4.5로 놓침 → 오경보를 줄이면 약한 고장을 놓치는 트레이드오프
 - 주요 그림: `results/transformer_curve_spectrum_raw_5class_random.png` vs `..._motor.png`, `results/confusion_*_motor.png`, `results/demo_real_*.png`
 
 ## 5. AI 활용 내역
@@ -98,8 +98,7 @@ macro-F1, 모터 40대·4,981개, 5-fold 평균. "처음 보는 모터" = 모터
 
 ## 6. 참고 출처
 
-1. 한국지능정보사회진흥원, AI 허브 「기계시설물 고장 예지 센서」(2021) 데이터셋 및 테크니컬 리포트, 「인공지능 데이터 구축·활용 가이드라인」 v2.4
+1. 한국지능정보사회진흥원, AI 허브 「기계시설물 고장 예지 센서」(2021) 데이터셋 및 테크니컬 리포트, 「인공지능 데이터 구축·활용 가이드라인」 v2.4 — https://aihub.or.kr/aihubdata/data/view.do?pageIndex=1&currMenu=115&topMenu=100&srchOptnCnd=OPTNCND001&searchKeyword=%EA%B8%B0%EA%B3%84%EC%8B%9C%EC%84%A4%EB%AC%BC&srchDetailCnd=DETAILCND001&srchOrder=ORDER001&srchPagePer=20&aihubDataSe=data&dataSetSn=238
 2. AI 허브 제공 베이스라인 코드 (`Current_Feature_Extractor.py`)
 3. EE370 강의자료 1·4·5·7·11강
-4. A. Vaswani et al., "Attention Is All You Need," NeurIPS 2017 — https://arxiv.org/abs/1706.03762
-5. AI허브 기계시설물 고장 예지 센서 전류 데이터의 CNN 백본 비교 연구 — https://koreascience.kr/article/CFKO202321357607890.pdf
+4. AI허브 기계시설물 고장 예지 센서 전류 데이터의 CNN 백본 비교 연구 — https://koreascience.kr/article/CFKO202321357607890.pdf
