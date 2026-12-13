@@ -10,11 +10,12 @@
 #   task   5class : 5종 분류,  binary : 정상/고장
 #   + 비지도 이상탐지: 학습 없이, 모터별 기준 대비 이상 점수 = max|z| 로 정상/고장 구분 (AUROC)
 #
-# 준비물 (같은 폴더):
-#   dataset_5k.npz, features_lsm.npz
-#   Current_Feature_Extractor.py  ← AI-Hub 제공 코드(03.AI모델/current/)를 복사. 출처: 한국지능정보사회진흥원 AI 허브
+# 준비물:
+#   data/features_lsm.npz, data/features_base.npz  (저장소에 포함 → 원본 데이터 없이 바로 실행 가능)
+#   features_base.npz 가 없을 때만: data/dataset_5k.npz + src/Current_Feature_Extractor.py
+#     (AI-Hub 제공 코드 03.AI모델/current/ 를 복사. 출처: 한국지능정보사회진흥원 AI 허브)
 #
-# 사용법:  python train_compare.py
+# 사용법:  python src/train_compare.py   (저장소 최상위 폴더에서 실행)
 # 출력:    results/compare_scores.csv, results/confusion_<모델>_motor.png
 
 import os
@@ -55,11 +56,11 @@ def baseline_features(X, rpm, motor):
     return np.array(feats, dtype=np.float32)
 
 
-def load_baseline(cache="features_base.npz"):
+def load_baseline(cache=os.path.join("data", "features_base.npz")):
     if os.path.exists(cache):
         return np.load(cache)["F"]
     print("베이스라인 특징 추출 (최초 1회)...")
-    d = np.load("dataset_5k.npz")
+    d = np.load(os.path.join("data", "dataset_5k.npz"))
     F = baseline_features(d["X"], d["rpm"], d["motor"])
     np.savez_compressed(cache, F=F)
     return F
@@ -149,7 +150,7 @@ EXPERIMENTS = [            # (정규화, 과제, 분할)
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    lsm = np.load("features_lsm.npz")
+    lsm = np.load(os.path.join("data", "features_lsm.npz"))
     y_all, groups_all = lsm["y"], lsm["motor"]
     feature_sets = {
         "A_LSM+MLP": (model_a, lsm["F"]),

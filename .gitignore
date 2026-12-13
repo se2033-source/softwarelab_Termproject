@@ -7,8 +7,10 @@ buckets/
 *.pkl
 src/Current_Feature_Extractor.py
 
-# AI-Hub 데이터에서 만든 파생 데이터
+# AI-Hub 데이터에서 만든 파생 데이터 — 원본 크기(50MB 초과)는 제외, 작은 특징 파일 2개만 포함
 *.npz
+!data/features_lsm.npz
+!data/features_base.npz
 dataset_5k_files.csv
 
 # 기타

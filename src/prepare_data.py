@@ -8,6 +8,7 @@ PER_CLASS = 1000                    # 상태별 샘플 수
 LEN = 2000                          # 2kHz x 1초
 SEED = 42
 LABELS = ["정상", "베어링불량", "회전체불평형", "축정렬불량", "벨트느슨함"]
+OUT_DIR = "data"                    # 결과 저장 폴더 (저장소 최상위에서 실행)
 
 random.seed(SEED)
 
@@ -49,8 +50,9 @@ for i, (label, m, path) in enumerate(picked):
     if (i + 1) % 500 == 0:
         print(f"{i + 1}/{len(picked)} 읽음")
 
-np.savez_compressed("dataset_5k.npz", X=np.stack(X), y=np.array(y),
+os.makedirs(OUT_DIR, exist_ok=True)
+np.savez_compressed(os.path.join(OUT_DIR, "dataset_5k.npz"), X=np.stack(X), y=np.array(y),
                     motor=np.array(motor_keys), rpm=np.array(rpms), labels=np.array(LABELS))
 pd.DataFrame({"path": paths, "label": [LABELS[k] for k in y], "motor": motor_keys}).to_csv(
-    "dataset_5k_files.csv", index=False, encoding="utf-8-sig")
+    os.path.join(OUT_DIR, "dataset_5k_files.csv"), index=False, encoding="utf-8-sig")
 print("저장 완료: X", np.stack(X).shape, "| 상태별", collections.Counter(y))

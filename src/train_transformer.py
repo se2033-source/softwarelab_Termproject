@@ -17,9 +17,9 @@
 #   그 모터의 log 스펙트럼에서 기준 평균을 뺌 → '정상 대비 스펙트럼 변화'만 입력. 기준 샘플은 평가에서 제외.
 #   이때는 모터 단위 분할로 5종 분류 + 정상/고장 두 과제를 평가.
 #
-# 사용법:  python train_transformer.py --input spectrum            (dataset_5k.npz 필요)
-#         python train_transformer.py --input spectrum --motornorm
-#         python train_transformer.py --input spectrum --quick    (fold 1개만, 동작 확인용)
+# 사용법:  python src/train_transformer.py --input spectrum            (data/dataset_5k.npz 필요)
+#         python src/train_transformer.py --input spectrum --motornorm
+#         python src/train_transformer.py --input spectrum --quick    (fold 1개만, 동작 확인용)
 # 출력:    results/transformer_scores.csv, results/confusion_C_Transformer_motor.png,
 #          results/transformer_curve_<split>.png
 
@@ -166,7 +166,7 @@ def save_curve(curves, split):
 def main(quick=False):
     os.makedirs(OUT, exist_ok=True)
     torch.set_num_threads(max(1, os.cpu_count() - 1))
-    d = np.load("dataset_5k.npz")
+    d = np.load(os.path.join("data", "dataset_5k.npz"))
     X, y_all, groups_all = preprocess(d["X"]), d["y"], d["motor"]
     n_params = sum(p.numel() for p in PatchTransformer().parameters())
     print(f"입력 {INPUT}: {X.shape}, 모델 파라미터 {n_params:,}개")
