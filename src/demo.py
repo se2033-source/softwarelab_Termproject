@@ -4,7 +4,7 @@
 #   1) 3상 전류 CSV 를 읽음 (AI-Hub 형식: 헤더 9줄 + 시간,R,S,T)
 #   2) 4강 LSM 으로 기본파·고조파·측파대 12개 성분을 추정해 파형을 복원 (그림 ①)
 #   3) 스펙트럼과 성분 위치 표시 (그림 ②)
-#   4) 같은 모터의 '정상' 폴더 파일들로 기준을 만들고, 기준 대비 특징 변화(z)를 계산 (그림 ③)
+#   4) 같은 모터의 '정상' 폴더에서 고르게 뽑은 파일 20개로 기준을 만들고, 기준 대비 특징 변화(z)를 계산 (그림 3)
 #      이상점수 = max|z|,  기준 파일끼리 leave-one-out 으로 구한 점수의 최대값을 임계값으로 사용
 #   5) 콘솔에 판정과 가장 크게 변한 성분 출력
 #
@@ -59,11 +59,16 @@ def lsm_reconstruct(x, rpm):
 
 
 def reference_files(test_path, ref_dir):
+    """같은 모터의 정상 폴더에서 기준 파일을 고름. 이름순 앞쪽만 쓰면 특정 측정 시기에 치우치므로
+    폴더 전체에서 고정 시드로 고르게 뽑음 (여러 날의 '평소 정상 상태'를 기준으로 삼는 셈)."""
     if ref_dir is None:                                   # .../<모터>/<상태>/파일.csv → .../<모터>/정상/
         ref_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(test_path))), "정상")
     files = sorted(glob.glob(os.path.join(ref_dir, "*.csv")))
     files = [f for f in files if os.path.abspath(f) != os.path.abspath(test_path)]
-    return files[:N_REF], ref_dir
+    if len(files) > N_REF:
+        rng = np.random.default_rng(0)
+        files = sorted(rng.choice(files, N_REF, replace=False).tolist())
+    return files, ref_dir
 
 
 def main():
@@ -83,7 +88,11 @@ def main():
     refs, ref_dir = reference_files(test_path, ref_dir)
     if len(refs) < 5:
         sys.exit(f"[중단] 기준 정상 파일이 부족합니다 ({len(refs)}개): {ref_dir}")
-    F_ref = np.stack([feature_vector(read_csv(f)[0], rpm) for f in refs])
+    F_ref = []
+    for f in refs:
+        x_ref, rpm_ref, _, _ = read_csv(f)
+        F_ref.append(feature_vector(x_ref, rpm_ref))        # 기준 파일은 각자 헤더의 rpm 사용
+    F_ref = np.stack(F_ref)
     mu, sd = F_ref.mean(0), F_ref.std(0) + 1e-6
     z = (f_test - mu) / sd
     score = np.abs(z).max()
