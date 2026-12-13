@@ -9,9 +9,10 @@
 # 성분 k 의 진폭 = sqrt(a_k² + b_k²), 위상 = atan2(-b_k, a_k)
 #
 # 사용법:
-#   python lsm_features.py --selftest              # 합성 신호로 추정 정확도 검증
-#   python lsm_features.py dataset_5k.npz          # features_lsm.npz 생성
+#   python src/lsm_features.py --selftest                  # 합성 신호로 추정 정확도 검증
+#   python src/lsm_features.py data/dataset_5k.npz         # data/features_lsm.npz 생성
 
+import os
 import sys
 import numpy as np
 
@@ -180,9 +181,10 @@ def main(path):
         if (i + 1) % 500 == 0:
             print(f"{i + 1}/{len(X)} 처리")
     F = np.stack(feats)
-    np.savez_compressed("features_lsm.npz", F=F, names=np.array(feature_names()),
+    out = os.path.join("data", "features_lsm.npz")
+    np.savez_compressed(out, F=F, names=np.array(feature_names()),
                         y=d["y"], motor=d["motor"], labels=d["labels"])
-    print("저장 완료: features_lsm.npz", F.shape)
+    print("저장 완료:", out, F.shape)
 
 
 if __name__ == "__main__":
@@ -191,4 +193,4 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1:
         main(sys.argv[1])
     else:
-        print(__doc__ if __doc__ else "사용법: python lsm_features.py --selftest | dataset_5k.npz")
+        print("사용법: python src/lsm_features.py --selftest | data/dataset_5k.npz")
