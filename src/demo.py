@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+from matplotlib.ticker import FuncFormatter
 
 # 윈도우 한글 파일명이 그림 제목에 깨지지 않도록 맑은 고딕 사용 (없으면 기본 글꼴)
 if any("Malgun Gothic" in f.name for f in font_manager.fontManager.ttflist):
@@ -135,6 +136,8 @@ def main():
             ax2.axvline(f, color=c, lw=0.8, alpha=0.6)
     ax2.set_xlim(0, 500)
     ax2.set_ylim(1e-4, None)
+    # 로그축 눈금을 10^-1 같은 수식 대신 0.1, 0.01 로 표시 (맑은 고딕에 수식용 마이너스 글자가 없음)
+    ax2.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
     ax2.set_xlabel("Frequency (Hz)")
     ax2.set_ylabel("Amplitude (A, phase R)")
     ax2.set_title("(2) Spectrum  (blue: fs harmonics, green: 1x–4x, red: sidebands)", fontsize=10, loc="left")
